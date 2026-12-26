@@ -1,0 +1,67 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Feuille d’équipe</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#14231b;font:16px/1.5 Barlow,sans-serif}
+header{background:#14532d;color:#fff;padding:20px 24px;border-bottom:6px solid #c8102e}
+h1,h2{font-family:'Barlow Condensed',sans-serif;margin:0}h1{font-size:40px}h2{font-size:28px;margin-bottom:12px}
+main{display:grid;grid-template-columns:280px 1fr;gap:40px;max-width:980px;margin:32px auto;padding:0 24px}
+input,select,button{font:inherit;padding:8px 10px;border:1px solid #9aaba1;border-radius:2px}
+button{background:#14532d;color:#fff;border-color:#14532d;cursor:pointer;font-weight:600}
+:focus-visible{outline:3px solid #c8102e;outline-offset:2px}
+form{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}aside form{flex-direction:column}
+ul{list-style:none;padding:0;margin:0}li{display:flex;align-items:center;gap:16px;border-bottom:1px solid #dde5e0;padding:8px 0}
+li b{font:700 32px 'Barlow Condensed';width:44px;text-align:right}li span{flex:1}
+.equipe{width:100%;text-align:left;background:#fff;color:#14231b;border:0;border-left:4px solid transparent}
+.equipe[aria-current=true]{border-color:#c8102e;background:#eef4f0}
+.x{background:#fff;color:#c8102e;border-color:#c8102e}#msg{color:#c8102e;min-height:24px}
+@media(max-width:700px){main{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>Feuille d’équipe</h1><label>Saison <select id="saison"><option>2026-2027</option><option>2025-2026</option></select></label></header>
+<main><aside><h2>Équipes</h2><ul id="equipes"></ul>
+<form id="fe"><input name="club" placeholder="Nom du club" required>
+<select name="categorie"><option>Seniors</option><option>Juniors</option><option>Cadets</option></select><button>Créer l’équipe</button></form></aside>
+<section><h2 id="titre">Choisissez une équipe</h2><p id="msg" role="alert"></p>
+<form id="fm" hidden><input name="numero" type="number" min="1" max="99" placeholder="N°" required><input name="nom" placeholder="Nom du joueur" required>
+<select name="poste"><option>Gardien</option><option>Défenseur</option><option>Milieu</option><option>Attaquant</option></select><button>Ajouter le joueur</button></form>
+<ul id="membres"></ul>
+<h2 style="margin-top:32px">Transferts</h2><form id="ft"><select name="numero" id="tj" required aria-label="Joueur"></select>
+<select name="destination" id="td" required aria-label="Vers l’équipe"></select><input name="nouveauNumero" type="number" min="1" max="99" placeholder="Nouveau N°" required><button>Transférer</button></form>
+<ul id="transferts"></ul></section></main>
+<script>
+const $=s=>document.querySelector(s);let equipes=[],choisie=null;
+const el=(tag,texte,props={})=>Object.assign(document.createElement(tag),{textContent:texte},props);
+async function api(url,method='GET',body){
+  const r=await fetch('/api/equipes'+url,{method,headers:{'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+  const d=await r.json();if(!r.ok)throw Error(d.message||'La demande a échoué.');return d}
+async function agir(f){$('#msg').textContent='';try{await f();await afficher()}catch(e){$('#msg').textContent=e.message}}
+async function afficher(){
+  equipes=await api('?saison='+$('#saison').value);
+  const e=equipes.find(x=>x.id===choisie);
+  $('#equipes').replaceChildren(...equipes.map(x=>{const li=el('li'),b=el('button',x.club+', '+x.categorie,{className:'equipe',onclick:()=>{choisie=x.id;agir(()=>{})}});
+    b.setAttribute('aria-current',x.id===choisie);li.append(b);return li}));
+  $('#titre').textContent=e?e.club+', '+e.categorie+' ('+e.membres.length+'/30)':'Choisissez une équipe';
+  $('#fm').hidden=!e;
+  $('#membres').replaceChildren(...(e?[...e.membres].sort((a,b)=>a.numero-b.numero):[]).map(m=>{const li=el('li');
+    li.append(el('b',m.numero),el('span',m.nom+' ('+m.poste+')'),el('button','Retirer',{className:'x',onclick:()=>agir(()=>api('/'+e.id+'/membres/'+m.numero,'DELETE'))}));return li}))}
+$('#fe').onsubmit=ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
+  agir(async()=>{choisie=(await api('','POST',{...d,saison:$('#saison').value})).id;ev.target.reset()})};
+$('#fm').onsubmit=ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
+  agir(async()=>{await api('/'+choisie+'/membres?saison='+$('#saison').value,'POST',d);ev.target.reset()})};
+$('#saison').onchange=()=>{choisie=null;agir(()=>{})};agir(()=>{});
+</script><script>
+const T='http://localhost:8081/api/transferts';let vu='';
+const nom=id=>{const e=equipes.find(x=>x.id===id);return e?e.club+', '+e.categorie:'Équipe '+id};
+function remplir(sel,options){const h=JSON.stringify(options);if(sel.dataset.h===h)return;sel.dataset.h=h;sel.replaceChildren(...options.map(([v,t])=>el('option',t,{value:v})))}
+setInterval(async()=>{
+  const e=equipes.find(x=>x.id===choisie);
+  remplir($('#tj'),e?e.membres.map(m=>[m.numero,m.numero+' '+m.nom]):[]);
+  remplir($('#td'),equipes.filter(x=>x.id!==choisie).map(x=>[x.id,nom(x.id)]));
+  try{const l=await(await fetch(T)).json(),h=JSON.stringify(l);
+    if(h!==vu){vu=h;await afficher();$('#transferts').replaceChildren(...l.map(t=>el('li','N° '+t.numero+', '+nom(t.source)+' vers '+nom(t.destination)+' : '+t.statut+(t.motif?' ('+t.motif+')':''))))}
+  }catch{$('#transferts').replaceChildren(el('li','Service de transfert indisponible.'));vu=''}
+},1500);
+$('#ft').onsubmit=async ev=>{ev.preventDefault();const d=Object.fromEntries(new FormData(ev.target));
+  const r=await fetch(T,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...d,source:choisie})});
+  $('#msg').textContent=r.ok?'':'Transfert impossible.';};
+</script></body></html>
