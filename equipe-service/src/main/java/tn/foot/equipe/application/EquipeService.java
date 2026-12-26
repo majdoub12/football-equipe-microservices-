@@ -30,7 +30,7 @@ public class EquipeService {
     e.retirer(numero);
     return e;
   }
-  private Equipe trouver(Long id) {
+  public Equipe trouver(Long id) {
     return repo.findById(id).orElseThrow(() -> new RegleMetier("Équipe introuvable."));
   }
 }

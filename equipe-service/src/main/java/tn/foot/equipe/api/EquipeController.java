@@ -13,6 +13,7 @@ public class EquipeController {
   public EquipeController(EquipeService service) { this.service = service; }
 
   @GetMapping List<Equipe> lister(@RequestParam String saison) { return service.lister(saison); }
+  @GetMapping("/{id}") Equipe une(@PathVariable Long id) { return service.trouver(id); }
   @PostMapping Equipe creer(@RequestBody NouvelleEquipe n) { return service.creer(n.club(), n.categorie(), n.saison()); }
   @PostMapping("/{id}/membres") Equipe ajouter(@PathVariable Long id, @RequestParam String saison, @RequestBody Membre m) {
     return service.ajouter(id, saison, m);

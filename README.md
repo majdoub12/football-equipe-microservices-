@@ -16,6 +16,8 @@ Projet de Développement avancé (DDD et microservices), ISSAT Sousse.
 Prérequis : Java 17 ou plus, Maven, Docker.
 
     docker compose up -d
+    # puis, chacun dans son terminal, mvn spring-boot:run dans :
+    # discovery-server (8761), equipe-service, transfert-service, gateway (8090)
     cd equipe-service
     mvn spring-boot:run
 
@@ -24,7 +26,7 @@ Dans un second terminal :
     cd transfert-service
     mvn spring-boot:run
 
-Ouvrir http://localhost:8080
+Ouvrir http://localhost:8090 (Gateway). Eureka : http://localhost:8761
 
 ## Structure
 - `domain` : agrégat `Equipe`, value object `Membre`, repository

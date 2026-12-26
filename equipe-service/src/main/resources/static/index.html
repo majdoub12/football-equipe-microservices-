@@ -50,7 +50,7 @@ $('#fm').onsubmit=ev=>{ev.preventDefault();const d=Object.fromEntries(new FormDa
   agir(async()=>{await api('/'+choisie+'/membres?saison='+$('#saison').value,'POST',d);ev.target.reset()})};
 $('#saison').onchange=()=>{choisie=null;agir(()=>{})};agir(()=>{});
 </script><script>
-const T='http://localhost:8081/api/transferts';let vu='';
+const T='/api/transferts';let vu='';
 const nom=id=>{const e=equipes.find(x=>x.id===id);return e?e.club+', '+e.categorie:'Équipe '+id};
 function remplir(sel,options){const h=JSON.stringify(options);if(sel.dataset.h===h)return;sel.dataset.h=h;sel.replaceChildren(...options.map(([v,t])=>el('option',t,{value:v})))}
 setInterval(async()=>{

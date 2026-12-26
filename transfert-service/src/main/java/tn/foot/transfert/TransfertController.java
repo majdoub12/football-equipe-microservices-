@@ -8,15 +8,15 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
-@CrossOrigin(origins = "http://localhost:8080")
 @RequestMapping("/api/transferts")
 public class TransfertController {
   record Demande(Long source, Long destination, int numero, int nouveauNumero) {}
   private final TransfertRepository repo;
   private final KafkaTemplate<String, String> kafka;
   private final ObjectMapper json;
-  public TransfertController(TransfertRepository repo, KafkaTemplate<String, String> kafka, ObjectMapper json) {
-    this.repo = repo; this.kafka = kafka; this.json = json;
+  private final EquipeClient equipes;
+  public TransfertController(TransfertRepository repo, KafkaTemplate<String, String> kafka, ObjectMapper json, EquipeClient equipes) {
+    this.equipes = equipes; this.repo = repo; this.kafka = kafka; this.json = json;
   }
 
   @GetMapping List<Transfert> lister() { return repo.findAll(); }
@@ -24,6 +24,7 @@ public class TransfertController {
   @PostMapping Transfert demander(@RequestBody Demande d) throws Exception {
     if (d.source().equals(d.destination()) || repo.existsBySourceAndNumeroAndStatut(d.source(), d.numero(), "EN_ATTENTE"))
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Transfert impossible.");
+    equipes.verifier(d.source(), d.destination(), d.numero());
     Transfert t = new Transfert();
     t.id = UUID.randomUUID().toString();
     t.source = d.source(); t.destination = d.destination();
