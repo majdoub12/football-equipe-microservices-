@@ -35,19 +35,23 @@ public class TransfertController {
     return t;
   }
 
-  @KafkaListener(topics = "transferts")
-  public void suivre(String message) throws Exception {
-    var e = json.readTree(message);
-    String statut = switch (e.get("type").asText()) {
-      case "JoueurAjoute" -> "TERMINE";
-      case "RetraitRefuse", "JoueurReintegre" -> "ANNULE";
-      default -> null;
-    };
-    if (statut == null) return;
-    repo.findById(e.get("id").asText()).ifPresent(t -> {
-      t.statut = statut;
-      t.motif = e.path("motif").asText(null);
-      repo.save(t);
-    });
-  }
+    @KafkaListener(topics = "transferts")
+    public void suivre(String message) throws Exception {
+        var e = json.readTree(message);
+        repo.findById(e.get("id").asText()).ifPresent(t -> {
+            if (e.hasNonNull("nom")) {
+                t.joueur = e.get("nom").asText();
+                t.poste = e.get("poste").asText();
+            }
+            switch (e.get("type").asText()) {
+                case "JoueurAjoute" -> t.statut = "TERMINE";
+                case "RetraitRefuse", "JoueurReintegre" -> {
+                    t.statut = "ANNULE";
+                    t.motif = e.path("motif").asText(null);
+                }
+                default -> {}
+            }
+            repo.save(t);
+        });
+    }
 }

@@ -1,0 +1,6 @@
+{
+  "name": "Feuille d'équipe — Gestion DDD du football tunisien",
+  "description": "Interface de présentation et de gestion des équipes, effectifs et transferts par saga Kafka chorégraphiée pour le football tunisien.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
