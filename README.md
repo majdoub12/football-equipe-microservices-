@@ -1,51 +1,63 @@
-# Service Équipe : clubs de football tunisiens
+# Feuille d’équipe : clubs de football tunisiens
 
-Projet de Développement avancé (DDD et microservices), ISSAT Sousse.
+Application en microservices pour gérer les équipes, leurs effectifs par saison et les transferts de joueurs.
+Projet de Développement avancé, ISSAT Sousse, 2026-2027. Réalisé par Wided Majdoub.
 
-## Fonctionnalités (version 0.1)
+## Fonctionnalités
 - Créer des équipes par club, catégorie et saison
 - Ajouter et retirer des joueurs
-- Règles métier : numéro unique (1 à 99), 30 joueurs maximum, un effectif par joueur et par saison
+- Transférer un joueur, avec compensation en cas d’échec
+- Consulter l’historique des transferts
 
-## Organisation
-- `equipe-service` (port 8080) : clubs, effectifs et interface web
-- `transfert-service` (port 8081) : demande et suivi des transferts
-- `docker-compose.yml` : Kafka
+## Lancer l’application
+Prérequis : Docker Desktop.
 
-## Lancer
-Prérequis : Java 17 ou plus, Maven, Docker.
+```
+docker compose up --build
+```
 
-    docker compose up -d
-    # puis, chacun dans son terminal, mvn spring-boot:run dans :
-    # discovery-server (8761), equipe-service, transfert-service, gateway (8090)
-    cd equipe-service
-    mvn spring-boot:run
+- Application : http://localhost:8090
+- Eureka : http://localhost:8761
 
-Dans un second terminal :
+Des données de démonstration (joueurs fictifs) sont créées au démarrage.
+`docker compose down` efface les données.
 
-    cd transfert-service
-    mvn spring-boot:run
+## Architecture
+| Dossier | Rôle | Port |
+|---|---|---|
+| `discovery-server` | Annuaire des services (Eureka) | 8761 |
+| `gateway` | Point d’entrée unique (Spring Cloud Gateway) | 8090 |
+| `equipe-service` | Équipes, effectifs et interface compilée | 8080 |
+| `transfert-service` | Demande et suivi des transferts | 8081 |
+| `front` | Code source React de l’interface | |
 
-Ouvrir http://localhost:8090 (Gateway). Eureka : http://localhost:8761
+Les services communiquent par Kafka. Avant un transfert, `transfert-service` interroge `equipe-service` avec WebClient.
+Chaque service métier a sa propre base H2.
 
-## Structure
-- `domain` : agrégat `Equipe`, value object `Membre`, repository
-- `application` : cas d'usage
-- `api` : REST
+## Saga de transfert (chorégraphie)
+- Succès : `TransfertDemande` → `JoueurRetire` → `JoueurAjoute` → **TERMINE**
+- Ajout refusé : `AjoutRefuse` → `JoueurReintegre` (compensation) → **ANNULE**
+- Retrait refusé : `RetraitRefuse` → **ANNULE**
+
+## Règles métier
+- Numéro de maillot unique dans un effectif (1 à 99)
+- 30 joueurs maximum par effectif
+- À l’ajout, un nom ne peut pas figurer dans deux effectifs de la même saison
+- Une équipe par club, catégorie et saison
+- Transfert entre deux équipes différentes de la même saison
 
 ## API
 | Méthode | Route |
 |---|---|
-| GET | /api/equipes?saison= |
-| POST | /api/equipes |
-| POST | /api/equipes/{id}/membres?saison= |
-| DELETE | /api/equipes/{id}/membres/{numero} |
+| GET, POST | `/api/equipes` (GET avec `?saison=`) |
+| GET | `/api/equipes/{id}` |
+| POST | `/api/equipes/{id}/membres?saison=` |
+| DELETE | `/api/equipes/{id}/membres/{numero}` |
+| GET, POST | `/api/transferts` |
 
-## Saga de transfert
-Lancer `docker compose up -d`, puis `mvn spring-boot:run` à la racine et dans `transfert-service`.
-
-TransfertDemande, JoueurRetire, JoueurAjoute : TERMINE.
-En cas de refus : AjoutRefuse, JoueurReintegre (compensation) : ANNULE.
+## Modifier l’interface
+Dans `front` : `npm install`, puis `npm run build`. Remplacer le contenu de
+`equipe-service/src/main/resources/static` par celui de `dist`, puis relancer Docker.
 
 ## Limites actuelles
-Pas encore d'Outbox, de réservation du numéro pendant le transfert, de Gateway, d'Eureka, de PostgreSQL ni de tests.
+Pas encore d’authentification, d’Outbox, de réservation du numéro pendant un transfert, de PostgreSQL ni de tests automatisés.
